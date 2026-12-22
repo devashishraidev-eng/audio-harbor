@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+
+  --color-ink: #0e0f13;
+  --color-ink-soft: #13151b;
+  --color-panel: #171a21;
+  --color-panel-2: #1c2029;
+  --color-line: #272c38;
+  --color-line-strong: #343a49;
+  --color-paper: #ece8df;
+  --color-muted: #9aa1af;
+  --color-faint: #6e7686;
+  --color-amber: #e8a24a;
+  --color-amber-soft: rgba(232, 162, 74, 0.14);
+  --color-mint: #7fd1a4;
+  --color-coral: #e0685a;
+
+  --radius-control: 0.5625rem;
+  --radius-card: 0.875rem;
+
+  --shadow-card: 0 18px 50px rgb(0 0 0 / 0.35);
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    min-height: 100vh;
+    overflow-x: hidden;
+    background-color: var(--color-ink);
+    background-image: radial-gradient(
+      1200px 600px at 50% -10%,
+      #1a1c24 0%,
+      var(--color-ink) 60%
+    );
+    background-attachment: fixed;
+    color: var(--color-paper);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background: var(--color-amber);
+    color: #1b1206;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,105 @@
+name: macos-build
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_release:
+        description: "Confirm this is an approved public release"
+        type: choice
+        required: true
+        default: "no"
+        options: ["no", "yes"]
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    if: ${{ github.event.inputs.confirm_release == 'yes' }}
+    runs-on: macos-15
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
+        with:
+          targets: aarch64-apple-darwin
+
+      - name: Fetch yt-dlp sidecar
+        run: node scripts/fetch-engines.mjs aarch64-apple-darwin
+
+      - run: npm ci || npm install
+
+      - uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MACOSX_DEPLOYMENT_TARGET: "11.0"
+        with:
+          tagName: v__VERSION__
+          releaseName: "AudioHarbor v__VERSION__ (macOS Apple Silicon)"
+          releaseDraft: false
+          prerelease: true
+          args: --target aarch64-apple-darwin
+
+      - name: Show signature state
+        run: |
+          APP="src-tauri/target/aarch64-apple-darwin/release/bundle/macos/AudioHarbor.app"
+          codesign -dv --verbose=4 "$APP" 2>&1 | head -20 || true
+          spctl -a -vv "$APP" || true
+          file "$APP/Contents/MacOS/audio-harbor"
+
+      - name: Ad-hoc sign the app
+        run: |
+          APP="src-tauri/target/aarch64-apple-darwin/release/bundle/macos/AudioHarbor.app"
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          echo "--- signature ---"
+          codesign -dv --verbose=4 "$APP" 2>&1 | head -20
+          echo "--- gatekeeper (not notarized, expected rejection) ---"
+          spctl -a -vv "$APP" || true
+          echo "--- architecture and minimum OS ---"
+          file "$APP/Contents/MacOS/audio-harbor"
+          otool -l "$APP/Contents/MacOS/audio-harbor" | grep -A4 LC_BUILD_VERSION || true
+          echo "--- bundled engines ---"
+          ls -lh "$APP/Contents/MacOS/"
+
+      - name: Rebuild the DMG with the signed app
+        run: |
+          APP="src-tauri/target/aarch64-apple-darwin/release/bundle/macos/AudioHarbor.app"
+          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          DMG="src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/AudioHarbor_${VERSION}_aarch64.dmg"
+          rm -f "$DMG"
+          hdiutil create -volname "AudioHarbor" -srcfolder "$APP" -ov -format UDZO "$DMG"
+          shasum -a 256 "$DMG"
+          ls -lh "$DMG"
+
+      - name: Replace the release asset with the signed DMG
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          gh release upload "v$VERSION" "src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/AudioHarbor_${VERSION}_aarch64.dmg" --clobber
+          gh release delete-asset "v$VERSION" "AudioHarbor_aarch64.app.tar.gz" -y || true
+
+      - name: Launch smoke test
+        continue-on-error: true
+        run: |
+          APP="src-tauri/target/aarch64-apple-darwin/release/bundle/macos/AudioHarbor.app"
+          "$APP/Contents/MacOS/audio-harbor" >/tmp/ah-launch.log 2>&1 &
+          PID=$!
+          sleep 8
+          if kill -0 "$PID" 2>/dev/null; then
+            echo "app process stayed running"
+            kill "$PID"
+          else
+            echo "app exited early"
+            cat /tmp/ah-launch.log
+            exit 1
+          fi

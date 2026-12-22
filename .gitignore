@@ -1,0 +1,30 @@
+# dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# build output
+dist/
+.output/
+.vite/
+src-tauri/target/
+src-tauri/gen/
+
+# fetched engine binaries (run scripts/fetch-engines.mjs)
+src-tauri/binaries/*
+!src-tauri/binaries/.gitkeep
+
+# local env / secrets
+.env
+.env.*
+!.env.example
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# public download copy lives in audio-harbor-downloads
+docs/

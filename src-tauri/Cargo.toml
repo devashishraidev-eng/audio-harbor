@@ -1,0 +1,48 @@
+[package]
+name = "audio-harbor"
+version = "0.1.8"
+description = "Paste a link, keep the best-quality audio or video."
+authors = ["Deva92dev"]
+license = "MIT"
+edition = "2021"
+
+[lib]
+name = "audio_harbor_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-shell = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11"
+tokio = { version = "1", features = ["process", "sync", "time", "io-util", "macros", "fs", "net"] }
+url = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["fmt"] }
+tracing-appender = "0.2"
+open = "5"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
+
+[features]
+# Test-only build that points license calls at test.dodopayments.com.
+dodo-test = []
+
+[profile.release]
+codegen-units = 1
+lto = true
+# Speed over size: Tauri's guidance is opt-level 3 for runtime performance.
+opt-level = 3
+panic = "abort"
+strip = true

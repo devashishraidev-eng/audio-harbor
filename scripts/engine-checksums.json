@@ -1,0 +1,17 @@
+{
+  "x86_64-unknown-linux-gnu": {
+    "platform": "linux-x64",
+    "ffmpeg": "e7e7fb30477f717e6f55f9180a70386c62677ef8a4d4d1a5d948f4098aa3eb99",
+    "ffprobe": "576c21674291ec1948d507ea8ab0d78eb6621a0be8c6f1a6db0f50c5fcb1e0f9"
+  },
+  "aarch64-apple-darwin": {
+    "platform": "darwin-arm64",
+    "ffmpeg": "a90e3db6a3fd35f6074b013f948b1aa45b31c6375489d39e572bea3f18336584",
+    "ffprobe": "c846d5db9d3b5bc33f987725e21f3ea14953931221c191575918e907ad6c18ff"
+  },
+  "x86_64-pc-windows-msvc": {
+    "platform": "win32-x64",
+    "ffmpeg": "04e1307997530f9cf2fe35cba2ca7e8875ca91da02f89d6c7243df819c94ad00",
+    "ffprobe": "f28c4751e7367205267025aaf0fcfc921e34d9b7edaa46bd9c8abaf367fc9051"
+  }
+}
