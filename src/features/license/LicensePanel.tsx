@@ -3,7 +3,7 @@ import { errorMessage } from '../../shared/format'
 import { api } from '../../shared/ipc'
 import type { LicenseStatus } from '../../shared/types'
 import { Alert, Button, Notice, TextInput } from '../../shared/ui'
-import { PLANS, formatInr } from './plans'
+import { PLANS } from './plans'
 
 export function LicensePanel({
   status,
@@ -98,36 +98,41 @@ export function LicensePanel({
       {!unlimited ? (
         <>
           {!valid ? (
-            <div className="grid gap-3 sm:grid-cols-2">
-              {PLANS.map((plan) => (
-                <div
-                  key={plan.id}
-                  className="flex flex-col gap-2 rounded-lg border border-line bg-ink-soft p-3"
-                >
-                  <div className="text-sm font-semibold">{plan.name}</div>
-                  <div className="text-lg font-bold text-amber">
-                    {formatInr(plan.priceInr)}
-                    <span className="ml-1 text-xs font-normal text-faint">
-                      / {plan.length}, one-time
-                    </span>
-                  </div>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    className="w-full"
-                    disabled={busy || !plan.checkoutUrl}
-                    title={
-                      plan.checkoutUrl
-                        ? undefined
-                        : 'Live checkout link not configured yet'
-                    }
-                    onClick={() => void openCheckout(plan.checkoutUrl)}
+            <>
+              <p className="text-[11px] text-muted">
+                Prices are shown in your local currency at checkout.
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {PLANS.map((plan) => (
+                  <div
+                    key={plan.id}
+                    className="flex flex-col gap-2 rounded-lg border border-line bg-ink-soft p-3"
                   >
-                    {plan.checkoutUrl ? 'Buy' : 'Checkout link pending'}
-                  </Button>
-                </div>
-              ))}
-            </div>
+                    <div className="text-sm font-semibold">{plan.name}</div>
+                    <div className="text-xs font-medium text-amber">
+                      {plan.id === 'lifetime'
+                        ? 'Lifetime access'
+                        : `${plan.length} access`}{' '}
+                      · one-time payment
+                    </div>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      className="w-full"
+                      disabled={busy || !plan.checkoutUrl}
+                      title={
+                        plan.checkoutUrl
+                          ? undefined
+                          : 'Live checkout link not configured yet'
+                      }
+                      onClick={() => void openCheckout(plan.checkoutUrl)}
+                    >
+                      {plan.checkoutUrl ? 'Buy' : 'Checkout link pending'}
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </>
           ) : null}
 
           {!activated || !valid ? (
