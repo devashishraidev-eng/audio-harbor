@@ -16,7 +16,7 @@ permissions:
 jobs:
   macos:
     if: ${{ github.event.inputs.confirm_release == 'yes' }}
-    runs-on: macos-15
+    runs-on: macos-14
     environment: release
     permissions:
       contents: write
