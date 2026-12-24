@@ -3,13 +3,13 @@ import { useDownloads } from '../features/downloads'
 import { useEngineStatus } from '../features/engine'
 import { useLibrary } from '../features/library'
 import { useLicense } from '../features/license'
-import { useProbe } from '../features/probe'
+import { defaultVideoQuality, useProbe } from '../features/probe'
 import { useSettings } from '../features/settings'
 import { useFreeUsage } from '../features/usage'
 import { useReveal } from '../shared/hooks/useReveal'
 import { errorMessage } from '../shared/format'
 import { api, isTauri } from '../shared/ipc'
-import type { DownloadKind, Settings } from '../shared/types'
+import type { DownloadKind, MediaInfo, Settings } from '../shared/types'
 
 export function useHomeController() {
   const desktop = isTauri()
@@ -57,6 +57,26 @@ export function useHomeController() {
     [info, clear, downloads.start],
   )
 
+  const startQueuedDownload = useCallback(
+    async (info: MediaInfo, kind: DownloadKind, outputDir: string) => {
+      const quality =
+        kind === 'video' && info.video
+          ? defaultVideoQuality(info.video)
+          : null
+      return downloads.start(
+        info.url,
+        kind,
+        kind === 'audio' ? info.formatId : undefined,
+        kind === 'video' ? quality : null,
+        kind === 'video' ? (info.video?.subtitleLang ?? null) : null,
+        outputDir,
+        info.title,
+        info.durationSecs ?? null,
+      )
+    },
+    [downloads.start],
+  )
+
   const saveSettings = useCallback(
     async (next: Settings) => {
       if (await settings.save(next)) setSettingsOpen(false)
@@ -95,6 +115,7 @@ export function useHomeController() {
     toggleSettings,
     closeSettings,
     startDownload,
+    startQueuedDownload,
     saveSettings,
     error,
   }
