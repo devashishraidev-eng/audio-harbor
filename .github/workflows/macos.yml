@@ -16,7 +16,7 @@ permissions:
 jobs:
   macos:
     if: ${{ github.event.inputs.confirm_release == 'yes' }}
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     environment: release
     permissions:
       contents: write
@@ -36,6 +36,23 @@ jobs:
         run: node scripts/fetch-engines.mjs aarch64-apple-darwin
 
       - run: npm ci || npm install
+
+      - name: Prepare macOS arm64 engines for cross-compilation
+        run: |
+          mkdir -p src-tauri/binaries
+          curl -fsSL https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-darwin-arm64.gz | gunzip > src-tauri/binaries/ffmpeg-aarch64-apple-darwin
+          chmod +x src-tauri/binaries/ffmpeg-aarch64-apple-darwin
+          curl -fsSL https://registry.npmjs.org/@ffprobe-installer/darwin-arm64/-/darwin-arm64-5.0.1.tgz | tar -xzO package/ffprobe > src-tauri/binaries/ffprobe-aarch64-apple-darwin
+          chmod +x src-tauri/binaries/ffprobe-aarch64-apple-darwin
+          echo "a90e3db6a3fd35f6074b013f948b1aa45b31c6375489d39e572bea3f18336584  src-tauri/binaries/ffmpeg-aarch64-apple-darwin" | shasum -a 256 -c -
+          echo "c846d5db9d3b5bc33f987725e21f3ea14953931221c191575918e907ad6c18ff  src-tauri/binaries/ffprobe-aarch64-apple-darwin" | shasum -a 256 -c -
+          node - <<'NODE'
+          const fs = require('fs')
+          const path = 'src-tauri/tauri.conf.json'
+          const conf = JSON.parse(fs.readFileSync(path, 'utf8'))
+          conf.build.beforeBuildCommand = 'npm run build'
+          fs.writeFileSync(path, JSON.stringify(conf, null, 2) + '\n')
+          NODE
 
       - uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5
         env:
