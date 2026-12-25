@@ -32,6 +32,9 @@ jobs:
         with:
           targets: aarch64-apple-darwin
 
+      - name: Add Apple Silicon Rust target
+        run: rustup target add aarch64-apple-darwin
+
       - name: Fetch yt-dlp sidecar
         run: node scripts/fetch-engines.mjs aarch64-apple-darwin
 
