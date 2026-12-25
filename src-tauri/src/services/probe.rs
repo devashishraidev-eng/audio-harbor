@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use serde::Serialize;
 use serde_json::Value;
 use tauri::AppHandle;
 use url::Url;
@@ -49,6 +50,126 @@ pub async fn probe(app: &AppHandle, raw: &str, max_duration_minutes: u64) -> Res
         info.thumbnail = fetch_thumbnail_data_url(&thumbnail).await;
     }
     Ok(info)
+}
+
+pub const MAX_PLAYLIST_ENTRIES: usize = 100;
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaylistEntry {
+    pub url: String,
+    pub title: String,
+    pub uploader: Option<String>,
+    pub duration_secs: Option<f64>,
+    pub extractor: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaylistInfo {
+    pub is_playlist: bool,
+    pub title: Option<String>,
+    pub uploader: Option<String>,
+    pub total: usize,
+    pub truncated: bool,
+    pub entries: Vec<PlaylistEntry>,
+}
+
+pub async fn playlist(app: &AppHandle, raw: &str) -> Result<PlaylistInfo, AppError> {
+    let url = validate_public_url(raw).await?;
+    let proxy = crate::services::net::proxy_url()?;
+    let args = vec![
+        "--ignore-config".to_string(),
+        "--flat-playlist".to_string(),
+        "--skip-download".to_string(),
+        "--no-warnings".to_string(),
+        "--no-cache-dir".to_string(),
+        "--proxy".to_string(),
+        proxy,
+        "--socket-timeout".to_string(),
+        "20".to_string(),
+        "--playlist-end".to_string(),
+        (MAX_PLAYLIST_ENTRIES + 1).to_string(),
+        "-J".to_string(),
+        "--".to_string(),
+        url.to_string(),
+    ];
+    let output = engines::ytdlp_output(app, &args, Duration::from_secs(90), None).await?;
+    if !output.status.success() {
+        return Err(probe_error(&output.stderr));
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    let value: Value = serde_json::from_str(text.as_ref())
+        .map_err(|error| AppError::Probe(format!("unreadable playlist info: {error}")))?;
+    playlist_from_value(&value)
+}
+
+fn playlist_from_value(value: &Value) -> Result<PlaylistInfo, AppError> {
+    let entries_value = value.get("entries").and_then(Value::as_array);
+    let is_playlist = value.get("_type").and_then(Value::as_str) == Some("playlist")
+        || entries_value.is_some();
+    if !is_playlist {
+        return Ok(PlaylistInfo {
+            is_playlist: false,
+            title: string_field(value, "title"),
+            uploader: string_field(value, "uploader")
+                .or_else(|| string_field(value, "channel")),
+            total: 1,
+            truncated: false,
+            entries: Vec::new(),
+        });
+    }
+
+    let raw_entries = entries_value.cloned().unwrap_or_default();
+    let reported_total = value
+        .get("playlist_count")
+        .and_then(Value::as_u64)
+        .map(|count| count as usize)
+        .unwrap_or(raw_entries.len());
+    let total = reported_total.max(raw_entries.len());
+    let mut entries = Vec::new();
+    for entry in &raw_entries {
+        if entries.len() >= MAX_PLAYLIST_ENTRIES {
+            break;
+        }
+        let candidate = string_field(entry, "webpage_url")
+            .or_else(|| string_field(entry, "url"))
+            .unwrap_or_default();
+        let Ok(parsed) = validate_url(&candidate) else {
+            continue;
+        };
+        if parsed.scheme() != "https" && parsed.scheme() != "http" {
+            continue;
+        }
+        let url = parsed.to_string();
+        let title = string_field(entry, "title")
+            .filter(|title| !title.trim().is_empty())
+            .unwrap_or_else(|| url.clone());
+        let uploader = string_field(entry, "uploader")
+            .or_else(|| string_field(entry, "channel"))
+            .or_else(|| string_field(entry, "creator"));
+        let duration_secs = number_field(entry, "duration");
+        let extractor = string_field(entry, "extractor_key")
+            .or_else(|| string_field(entry, "extractor"))
+            .or_else(|| string_field(entry, "ie_key"));
+        entries.push(PlaylistEntry {
+            url,
+            title,
+            uploader,
+            duration_secs,
+            extractor,
+        });
+    }
+
+    Ok(PlaylistInfo {
+        is_playlist: true,
+        title: string_field(value, "title"),
+        uploader: string_field(value, "uploader")
+            .or_else(|| string_field(value, "channel")),
+        total: total.max(entries.len()),
+        truncated: total > entries.len(),
+        entries,
+    })
 }
 
 async fn safe_webpage_url(candidate: &str, input: &Url) -> String {
@@ -703,4 +824,37 @@ mod tests {
 
         assert!(pick_video(&value).is_none());
     }
+    #[test]
+    fn playlist_probe_lists_flat_entries_and_truncates_at_cap() {
+        let value: Value = serde_json::from_str(
+            r#"{
+              "_type": "playlist",
+              "title": "My Set",
+              "playlist_count": 2,
+              "entries": [
+                {"url": "https://example.com/one", "title": "One", "uploader": "DJ", "duration": 90, "ie_key": "Youtube"},
+                {"webpage_url": "https://example.com/two", "title": "Two"}
+              ]
+            }"#,
+        )
+        .unwrap();
+        let info = playlist_from_value(&value).unwrap();
+        assert!(info.is_playlist);
+        assert_eq!(info.title.as_deref(), Some("My Set"));
+        assert_eq!(info.total, 2);
+        assert!(!info.truncated);
+        assert_eq!(info.entries.len(), 2);
+        assert_eq!(info.entries[0].url, "https://example.com/one");
+        assert_eq!(info.entries[0].extractor.as_deref(), Some("Youtube"));
+        assert_eq!(info.entries[1].duration_secs, None);
+    }
+
+    #[test]
+    fn playlist_probe_marks_a_single_video_as_not_a_playlist() {
+        let value: Value = serde_json::from_str(r#"{"_type": "video", "title": "Song"}"#).unwrap();
+        let info = playlist_from_value(&value).unwrap();
+        assert!(!info.is_playlist);
+        assert!(info.entries.is_empty());
+    }
+
 }

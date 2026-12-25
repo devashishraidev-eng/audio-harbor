@@ -124,6 +124,14 @@ pub async fn probe_url(
 }
 
 #[tauri::command]
+pub async fn probe_playlist(
+    app: AppHandle,
+    url: String,
+) -> Result<services::probe::PlaylistInfo, AppError> {
+    services::probe::playlist(&app, &url).await
+}
+
+#[tauri::command]
 #[allow(clippy::too_many_arguments)]
 pub async fn start_download(
     app: AppHandle,

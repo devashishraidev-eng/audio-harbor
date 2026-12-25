@@ -23,7 +23,7 @@ use crate::{
 
 static COUNTER: AtomicU64 = AtomicU64::new(0);
 
-const MAX_PENDING_TASKS: usize = 8;
+const MAX_PENDING_TASKS: usize = 100;
 const MIN_FREE_DISK_BYTES: u64 = 512 * 1024 * 1024;
 const FFMPEG_TIMEOUT: Duration = Duration::from_secs(900);
 

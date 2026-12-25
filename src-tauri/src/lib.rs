@@ -45,6 +45,7 @@ pub fn run() {
             commands::open_checkout_url,
             commands::open_source_url,
             commands::probe_url,
+            commands::probe_playlist,
             commands::start_download,
             commands::cancel_download,
             commands::list_tasks,

@@ -1,6 +1,6 @@
 [package]
 name = "audio-harbor"
-version = "0.1.9"
+version = "0.1.10"
 description = "Paste a link, keep the best-quality audio or video."
 authors = ["Deva92dev"]
 license = "MIT"

@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
-import { BatchPanel } from '../features/batch'
+import { PlaylistPanel } from '../features/playlist'
 import { DownloadPanel } from '../features/downloads'
 import { LicensePanel } from '../features/license'
 import { LibraryPanel } from '../features/library'
@@ -10,14 +10,12 @@ import { Alert, Notice } from '../shared/ui'
 import type { DownloadKind } from '../shared/types'
 import { DownloaderModeSwitch } from './DownloaderModeSwitch'
 import { HomeHeader } from './HomeHeader'
-import { InputModeSwitch, type InputMode } from './InputModeSwitch'
 import { useHomeController } from './useHomeController'
 
 export function HomePage() {
   const controller = useHomeController()
   const inputRef = useRef<HTMLInputElement>(null)
   const [mode, setMode] = useState<DownloadKind>('audio')
-  const [inputMode, setInputMode] = useState<InputMode>('single')
   const [licenseOpen, setLicenseOpen] = useState(false)
   const { probe, settings } = controller
   const showSettings = controller.usage?.unlimited ?? false
@@ -33,7 +31,6 @@ export function HomePage() {
   }, [exhausted])
 
   const redownload = (url: string) => {
-    setInputMode('single')
     probe.load(url)
     window.setTimeout(() => inputRef.current?.focus(), 0)
   }
@@ -50,7 +47,6 @@ export function HomePage() {
       />
 
       <DownloaderModeSwitch mode={mode} onChange={setMode} />
-      <InputModeSwitch mode={inputMode} onChange={setInputMode} />
 
       {!controller.desktop ? (
         <Notice>
@@ -62,20 +58,18 @@ export function HomePage() {
         </Notice>
       ) : null}
 
-      {inputMode === 'single' ? (
-        <PasteForm
-          url={probe.url}
-          onUrlChange={probe.setUrl}
-          onSubmit={probe.submit}
-          busy={probe.probing}
-          inputRef={inputRef}
-          placeholder={
-            mode === 'video'
-              ? 'Paste a YouTube, X/Twitter, or Instagram video link…'
-              : 'Paste a video, track, or podcast link…'
-          }
-        />
-      ) : null}
+      <PasteForm
+        url={probe.url}
+        onUrlChange={probe.setUrl}
+        onSubmit={probe.submit}
+        busy={probe.probing}
+        inputRef={inputRef}
+        placeholder={
+          mode === 'video'
+            ? 'Paste a YouTube, X/Twitter, or Instagram video link…'
+            : 'Paste a video, track, or podcast link…'
+        }
+      />
 
       {controller.desktop ? (
         <FreeUsageNote usage={controller.usage} />
@@ -95,25 +89,15 @@ export function HomePage() {
 
       {controller.error ? <Alert>{controller.error}</Alert> : null}
 
-      {inputMode === 'single' ? (
-        <>
-          {probe.probing ? (
-            <div className="pl-0.5 text-[13px] text-muted">
-              Reading media info…
-            </div>
-          ) : null}
+      {probe.probing ? (
+        <div className="pl-0.5 text-[13px] text-muted">
+          Reading media info…
+        </div>
+      ) : null}
 
-          {probe.info ? (
-            <ProbeCard
-              info={probe.info}
-              kind={mode}
-              onDownload={controller.startDownload}
-              busy={controller.starting}
-            />
-          ) : null}
-        </>
-      ) : (
-        <BatchPanel
+      {probe.playlist ? (
+        <PlaylistPanel
+          playlist={probe.playlist}
           kind={mode}
           desktop={controller.desktop}
           usage={controller.usage}
@@ -122,7 +106,16 @@ export function HomePage() {
           onStartItem={controller.startQueuedDownload}
           onOpenLicense={() => setLicenseOpen(true)}
         />
-      )}
+      ) : null}
+
+      {probe.info ? (
+        <ProbeCard
+          info={probe.info}
+          kind={mode}
+          onDownload={controller.startDownload}
+          busy={controller.starting}
+        />
+      ) : null}
 
       {showSettings && controller.settingsOpen && settings.settings ? (
         <Suspense fallback={null}>

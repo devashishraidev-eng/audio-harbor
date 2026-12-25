@@ -93,3 +93,20 @@ export interface LicenseStatus {
 
 export const isTerminalStatus = (status: TaskStatus): boolean =>
   status === 'completed' || status === 'cancelled' || status === 'failed'
+
+export interface PlaylistEntry {
+  url: string
+  title: string
+  uploader?: string | null
+  durationSecs?: number | null
+  extractor?: string | null
+}
+
+export interface PlaylistInfo {
+  isPlaylist: boolean
+  title?: string | null
+  uploader?: string | null
+  total: number
+  truncated: boolean
+  entries: PlaylistEntry[]
+}

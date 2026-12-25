@@ -7,6 +7,7 @@ import type {
   FreeUsage,
   LicenseStatus,
   MediaInfo,
+  PlaylistInfo,
   Settings,
 } from './types'
 
@@ -31,6 +32,7 @@ export const api = {
   openSourceUrl: (url: string) =>
     invoke<void>('open_source_url', { url }),
   probe: (url: string) => invoke<MediaInfo>('probe_url', { url }),
+  probePlaylist: (url: string) => invoke<PlaylistInfo>('probe_playlist', { url }),
   startDownload: (
     url: string,
     kind: DownloadKind,
